@@ -1,0 +1,23 @@
+[Unit]
+Description=MOSS TTS Web UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/scott/MOSS-TTS
+Environment=LD_LIBRARY_PATH=/home/scott/llama.cpp/build/bin
+Environment=PYTHONPATH=/home/scott/MOSS-TTS
+Environment=PORT=17494
+ExecStart=/home/scott/MOSS-TTS/moss_web_app/run_web.sh
+# Keep the large voice-cloning model from causing a host-wide OOM. If the
+# cgroup reaches its hard limit, stop the whole service and leave it stopped so
+# the queued job cannot immediately restart and exhaust memory again.
+MemoryHigh=11G
+MemoryMax=12G
+MemorySwapMax=2G
+OOMPolicy=kill
+Restart=no
+
+[Install]
+WantedBy=default.target

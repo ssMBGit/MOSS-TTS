@@ -26,17 +26,17 @@ log = logging.getLogger(__name__)
 class EmbeddingLookup:
     """Sum-of-embeddings lookup for the MOSS-TTS-Delay multi-channel input."""
 
-    def __init__(self, weight_dir: str | Path, dtype: np.dtype = np.float32):
+    def __init__(self, weight_dir: str | Path, dtype: np.dtype = np.float16):
         weight_dir = Path(weight_dir)
-        self.dtype = dtype
+        self.dtype = np.dtype(dtype)
 
         log.info("Loading text embedding table from %s", weight_dir / "embed_tokens.npy")
-        self.text_embed = np.load(weight_dir / "embed_tokens.npy").astype(dtype)
+        self.text_embed = self._load_weight(weight_dir / "embed_tokens.npy")
 
         self.audio_embeds: list[np.ndarray] = []
         for i in range(N_VQ):
             path = weight_dir / f"emb_ext_{i:02d}.npy"
-            self.audio_embeds.append(np.load(path).astype(dtype))
+            self.audio_embeds.append(self._load_weight(path))
 
         self.vocab_size = self.text_embed.shape[0]
         self.hidden_size = self.text_embed.shape[1]
@@ -46,6 +46,13 @@ class EmbeddingLookup:
             "EmbeddingLookup ready: vocab=%d, hidden=%d, audio_vocab=%d, n_vq=%d, dtype=%s",
             self.vocab_size, self.hidden_size, self.audio_vocab_size, N_VQ, dtype,
         )
+
+    def _load_weight(self, path: Path) -> np.ndarray:
+        """Load a read-only weight table without expanding float16 files in RAM."""
+        weight = np.load(path, mmap_mode="r")
+        if weight.dtype == self.dtype:
+            return weight
+        return weight.astype(self.dtype)
 
     def __call__(self, input_ids: np.ndarray) -> np.ndarray:
         """Compute summed embedding from multi-channel token IDs.
@@ -68,9 +75,9 @@ class EmbeddingLookup:
         )
 
     def _lookup(self, ids: np.ndarray) -> np.ndarray:
-        result = self.text_embed[ids[:, 0]]
+        result = self.text_embed[ids[:, 0]].astype(np.float32)
         for i in range(N_VQ):
-            result = result + self.audio_embeds[i][ids[:, i + 1]]
+            result += self.audio_embeds[i][ids[:, i + 1]]
         return result
 
     @property
