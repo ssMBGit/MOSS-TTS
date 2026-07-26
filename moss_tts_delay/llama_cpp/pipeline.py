@@ -24,6 +24,7 @@ Usage::
 
 from __future__ import annotations
 
+import ctypes
 import gc
 import logging
 import time
@@ -77,7 +78,7 @@ def _detect_torch() -> bool:
 
 
 def _gpu_gc():
-    """Force garbage collection and release GPU caches."""
+    """Force garbage collection and release accelerator and CPU caches."""
     gc.collect()
     try:
         import torch
@@ -85,6 +86,14 @@ def _gpu_gc():
             torch.cuda.synchronize()
             torch.cuda.empty_cache()
     except ImportError:
+        pass
+    try:
+        libc = ctypes.CDLL(None)
+        malloc_trim = libc.malloc_trim
+        malloc_trim.argtypes = [ctypes.c_size_t]
+        malloc_trim.restype = ctypes.c_int
+        malloc_trim(0)
+    except (AttributeError, OSError):
         pass
 
 
@@ -172,7 +181,8 @@ def _load_onnx_encoder(onnx_path: str, use_gpu: bool):
             return r[0][:, 0, :int(r[1][0])].T.astype(np.int64)
 
         def close(self):
-            pass
+            nonlocal session
+            session = None
 
     return _Enc()
 
@@ -195,7 +205,8 @@ def _load_onnx_decoder(onnx_path: str, use_gpu: bool):
             return r[0][0, 0, :int(r[1][0])].astype(np.float32)
 
         def close(self):
-            pass
+            nonlocal session
+            session = None
 
     return _Dec()
 

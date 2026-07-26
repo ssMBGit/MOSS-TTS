@@ -214,3 +214,10 @@ dev/*
 weights
 
 outputs/*
+
+# Local Voice Cloner runtime data
+logs/*.pid
+moss_web_app/outputs/
+moss_web_app/references/
+moss_web_app/state/
+moss_web_app/uploads/
